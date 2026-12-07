@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "英语阅读助手（翻译与发音）",
+  "version": "1.7.1",
+  "description": "使用浏览器本地 Translator API 进行离线翻译，并为英文划词提供美式与英式发音。",
+  "action": {
+    "default_title": "英语阅读助手",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["contentScript.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "permissions": ["scripting", "activeTab", "tabs", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "icons": {
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  }
+}
+

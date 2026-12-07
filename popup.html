@@ -1,0 +1,566 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Translator快速翻译</title>
+    <style>
+      :root {
+        --bg: #f6f8fb;
+        --card-bg: #ffffff;
+        --text: #222;
+        --muted: #667085;
+        --border: #e6e8ef;
+        --primary: #4a90e2;
+        --primary-600: #346fc7;
+        --ring: #cfe2ff;
+      }
+      * { box-sizing: border-box; }
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; padding: 12px; background: radial-gradient(1200px 600px at 20% -10%, #eef4ff 0%, transparent 60%), var(--bg); color: var(--text); }
+      .card { width: 480px; margin: 0 auto; background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 6px 20px rgba(16,24,40,0.06); }
+
+      h1 { font-size: 16px; margin: 0 0 10px; letter-spacing: .3px; color: #0f172a; }
+      label { font-size: 12px; color: var(--muted); }
+
+      select, textarea, button, progress { width: 100%; }
+      select, textarea { border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: 10px 12px; font-size: 13px; color: var(--text); transition: border-color .15s ease, box-shadow .15s ease; }
+      select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }
+
+      /* Enhanced textarea styles */
+      textarea {
+        min-height: 120px;
+        margin: 8px 0 10px;
+        line-height: 1.45;
+        resize: vertical;
+        background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+        border: 2px solid var(--border);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.02), inset 0 1px 2px rgba(0,0,0,0.03);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      textarea:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px var(--ring), 0 4px 12px rgba(74, 144, 226, 0.1);
+        background: #ffffff;
+      }
+      textarea:hover:not(:focus) {
+        border-color: #c1c9d2;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      }
+
+      .row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; margin: 8px 0; }
+      .swap-cell { display: flex; align-items: end; justify-content: center; }
+      .swap-btn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--primary); transition: background .15s ease, border-color .15s ease, color .15s ease; }
+      .swap-btn:hover { background: #f3f6ff; border-color: #c8dafc; color: var(--primary-600); }
+      .swap-btn svg { width: 18px; height: 18px; }
+
+      .btn { appearance: none; border: 1px solid transparent; border-radius: 10px; padding: 10px 14px; font-size: 13px; cursor: pointer; transition: transform .02s ease, box-shadow .15s ease, background .15s ease; }
+
+      /* Enhanced primary button styles */
+      .btn.primary {
+        background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(74, 144, 226, 0.3), 0 2px 4px rgba(0,0,0,0.1);
+        border: none;
+        font-weight: 500;
+        letter-spacing: 0.3px;
+        position: relative;
+        overflow: hidden;
+      }
+      .btn.primary::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+        transition: left 0.5s ease;
+      }
+      .btn.primary:hover::before {
+        left: 100%;
+      }
+      .btn.primary:hover {
+        background: linear-gradient(135deg, #5aa6ff 0%, #4a90e2 100%);
+        box-shadow: 0 6px 20px rgba(74, 144, 226, 0.4), 0 4px 8px rgba(0,0,0,0.15);
+        transform: translateY(-1px);
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn:disabled { opacity: .6; cursor: not-allowed; }
+
+      /* Enhanced secondary button styles */
+      .btn:not(.primary):hover {
+        background: #f1f5f9 !important;
+        border-color: #cbd5e1 !important;
+        color: #475569 !important;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+      .btn:not(.primary):active {
+        background: #e2e8f0 !important;
+        transform: translateY(1px);
+      }
+
+      /* 使用 CSS 悬停效果，避免 MV3 内容安全策略拦截内联事件。 */
+      .whitelist-add-btn:hover { background: #0051d5 !important; }
+      .current-page-btn:hover { background: #f5f5f7 !important; }
+      .official-link:hover { background: #f5f5f7 !important; border-color: #007aff !important; }
+      .whitelist-item:hover { background: #f8f9fa !important; }
+      .remove-whitelist-btn:hover { background: #d70015 !important; transform: scale(1.1); }
+
+      /* 朗读设置与跟读评分区域，保持弹窗内紧凑且可读。 */
+      .speech-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+      .speech-settings label { display: inline-flex; align-items: center; gap: 4px; color: #64748b; font-size: 11px; cursor: pointer; }
+      .speech-settings select { width: auto; min-width: 66px; padding: 4px 6px; border-radius: 6px; font-size: 11px; }
+      .reading-assessment { margin-top: 8px; padding: 9px 10px; border: 1px solid #bfdbfe; border-radius: 9px; background: #eff6ff; }
+      .reading-assessment.listening { border-color: #60a5fa; background: #dbeafe; }
+      .reading-assessment.success { border-color: #86efac; background: #f0fdf4; }
+      .reading-assessment.warn { border-color: #fcd34d; background: #fffbeb; }
+
+      .hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+      /* Enhanced output area styles */
+      .out {
+        min-height: 110px;
+        white-space: pre-wrap;
+        border: 2px solid var(--border);
+        padding: 16px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f8fafe 0%, #ffffff 100%);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.04), inset 0 1px 3px rgba(74, 144, 226, 0.05);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.5;
+        color: var(--text);
+        position: relative;
+        transition: all 0.2s ease;
+      }
+      .out:empty::before {
+        content: "翻译结果将显示在这里...";
+        color: var(--muted);
+        font-style: italic;
+        opacity: 0.7;
+      }
+      .out:not(:empty) {
+        border-color: #e1f0ff;
+        background: linear-gradient(135deg, #ffffff 0%, #f8fafe 100%);
+        box-shadow: 0 4px 12px rgba(74, 144, 226, 0.08), inset 0 1px 3px rgba(74, 144, 226, 0.1);
+      }
+      .small { font-size: 11px; }
+      .ok { color: #10b981; }
+      .warn { color: #f59e0b; }
+      .err { color: #ef4444; }
+      .hidden { display: none; }
+
+      .prog { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: linear-gradient(180deg, #fff, #f7f9fe); }
+      progress { appearance: none; height: 10px; border-radius: 20px; overflow: hidden; background: #eef2f7; }
+      progress::-webkit-progress-bar { background: #eef2f7; border-radius: 20px; }
+      progress::-webkit-progress-value { background: linear-gradient(90deg, #7db3ff, #4a90e2); border-radius: 20px; }
+      progress::-moz-progress-bar { background: linear-gradient(90deg, #7db3ff, #4a90e2); }
+
+      /* Toggle switch styles */
+      .toggle-switch input:checked + .toggle-slider {
+        background: linear-gradient(135deg, #10b981, #059669);
+        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+      }
+      .toggle-switch input:checked + .toggle-slider:before {
+        transform: translateX(20px);
+        background: #ffffff;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      }
+      .toggle-slider {
+        background: #d1d5db;
+        transition: all 0.3s ease;
+      }
+      .toggle-slider:before {
+        position: absolute;
+        content: "";
+        height: 18px;
+        width: 18px;
+        left: 3px;
+        top: 3px;
+        background: white;
+        border-radius: 50%;
+        transition: all 0.3s ease;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      }
+      .toggle-switch:hover .toggle-slider {
+        background: #9ca3af;
+      }
+      .toggle-switch input:checked:hover + .toggle-slider {
+        background: linear-gradient(135deg, #059669, #047857);
+        box-shadow: 0 3px 12px rgba(16, 185, 129, 0.4);
+      }
+
+      /* Add subtle animation when toggling */
+      .toggle-switch input:checked + .toggle-slider:after {
+        content: "✓";
+        position: absolute;
+        left: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: white;
+        font-size: 10px;
+        font-weight: bold;
+        opacity: 0.8;
+      }
+
+      /* Switches section styles */
+      .switches-section {
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+      }
+      .switch-item {
+        padding: 6px 0;
+        border-bottom: 1px solid rgba(226,232,240,0.5);
+      }
+      .switch-item:last-child { border-bottom: none; }
+      .switch-item label {
+        font-weight: 500;
+        transition: color 0.2s ease;
+      }
+      .switch-item:hover label { color: var(--primary); }
+
+      /* Section title styling */
+      .section-title {
+        font-weight: 600;
+        color: #334155;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .section-title::before {
+        content: "⚙️";
+        font-size: 14px;
+      }
+
+      /* Character count styling */
+      .char-count {
+        padding: 2px 8px;
+        background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+        border-radius: 12px;
+        border: 1px solid #cbd5e1;
+        font-size: 10px;
+        font-weight: 500;
+        transition: all 0.2s ease;
+      }
+      .char-count.warning {
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        border-color: #f59e0b;
+        color: #92400e;
+      }
+      .char-count.danger {
+        background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+        border-color: #ef4444;
+        color: #dc2626;
+      }
+
+      /* Loading animation for translate button */
+      .btn.loading {
+        position: relative;
+        color: transparent !important;
+      }
+      .btn.loading::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 16px;
+        height: 16px;
+        margin: -8px 0 0 -8px;
+        border: 2px solid rgba(255,255,255,0.3);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Translator快速翻译</h1>
+
+      <!-- 页面翻译按钮 -->
+      <div id="pageActions" style="display:flex;gap:8px;margin-bottom:14px;">
+        <button id="manualPageBtn" class="btn" style="flex:1;padding:8px 12px;font-size:12px;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;">翻译当前网页</button>
+        <button id="restorePageBtn" class="btn" style="flex:1;padding:8px 12px;font-size:12px;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;">恢复原状</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="sourceLang">来源语言</label>
+          <select id="sourceLang"></select>
+        </div>
+        <div class="swap-cell">
+          <button id="swapBtn" class="swap-btn" title="交换来源与目标语言" aria-label="交换来源与目标语言">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 3 21 8 16 13"></polyline>
+              <line x1="21" y1="8" x2="3" y2="8"></line>
+              <polyline points="8 21 3 16 8 11"></polyline>
+              <line x1="3" y1="16" x2="21" y2="16"></line>
+            </svg>
+          </button>
+        </div>
+        <div>
+          <label for="targetLang">目标语言</label>
+          <select id="targetLang"></select>
+        </div>
+      </div>
+
+      <!-- 输入区域 -->
+      <div style="margin-top:16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <label for="inputText" style="display:flex;align-items:center;gap:6px;font-weight:500;color:var(--text);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary);">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14,2 14,8 20,8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <polyline points="10,9 9,9 8,9"></polyline>
+            </svg>
+            输入文本
+          </label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="speakInputBtn" class="btn" style="width:auto;padding:6px 10px;font-size:11px;background:#f8fafc;border:1px solid #e2e8f0;color:#64748b;display:flex;align-items:center;gap:4px;" title="朗读输入文本" aria-label="朗读输入文本">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              </svg>
+              <span id="speakInputLabel">朗读</span>
+            </button>
+            <span id="charCount" class="char-count" aria-live="polite">字数：0</span>
+          </div>
+        </div>
+        <div style="position:relative;">
+          <textarea id="inputText" placeholder="请输入需要翻译的文本..."></textarea>
+          <div style="position:absolute;bottom:12px;right:12px;opacity:0.3;pointer-events:none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+              <path d="M2 2l7.586 7.586"></path>
+              <circle cx="11" cy="11" r="2"></circle>
+            </svg>
+          </div>
+        </div>
+        <div class="speech-settings" aria-label="朗读与跟读设置">
+          <span class="small" style="font-weight:600;color:#475569;">朗读设置</span>
+          <label for="speechRateSelect">速度
+            <select id="speechRateSelect" aria-label="朗读速度">
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option>
+            </select>
+          </label>
+          <label for="speechLoopToggle"><input id="speechLoopToggle" type="checkbox" /> 循环</label>
+          <label for="wordByWordToggle" title="仅对英文单词和短句逐词朗读"><input id="wordByWordToggle" type="checkbox" /> 英文逐词</label>
+          <button id="readingAssessmentBtn" class="btn" style="margin-left:auto;width:auto;padding:6px 10px;font-size:11px;background:#2563eb;color:#ffffff;border:none;display:flex;align-items:center;gap:4px;" title="朗读输入文本后获得识别匹配度" aria-label="跟读评分">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+              <path d="M5 10a7 7 0 0 0 14 0M12 19v3M8 22h8"></path>
+            </svg>
+            <span id="readingAssessmentBtnLabel">跟读评分</span>
+          </button>
+        </div>
+        <div id="readingAssessment" class="reading-assessment hidden" aria-live="polite">
+          <div id="readingAssessmentStatus" class="small" style="font-weight:600;color:#1e3a8a;"></div>
+          <div id="readingAssessmentDetails" class="small" style="margin-top:4px;color:#475569;"></div>
+        </div>
+        <div class="small" style="margin-top:5px;color:var(--muted);">跟读评分使用浏览器语音识别的文本匹配度，不等同于专业发音诊断。</div>
+      </div>
+
+      <button id="translateBtn" class="btn primary" style="margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 8l6 6"></path>
+          <path d="M4 14l6-6 2-3"></path>
+          <path d="M2 5h12"></path>
+          <path d="M7 2h1"></path>
+          <path d="M22 22l-5-10-5 10"></path>
+          <path d="M14 18h6"></path>
+        </svg>
+        开始翻译
+      </button>
+
+      <div class="hint small" id="status"></div>
+
+      <div id="downloadSection" class="prog hidden">
+        <label class="small">模型下载进度</label>
+        <progress id="downloadProgress" value="0" max="100"></progress>
+        <div class="small" id="downloadPct">0%</div>
+      </div>
+
+      <!-- 输出区域 -->
+      <div style="margin-top:20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <label style="display:flex;align-items:center;gap:6px;font-weight:500;color:var(--text);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10b981;">
+              <polyline points="22,12 18,12 15,21 9,3 6,12 2,12"></polyline>
+            </svg>
+            翻译结果
+          </label>
+          <div style="display:flex;gap:6px;">
+            <button id="speakBtn" class="btn" style="width:auto;padding:6px 10px;font-size:11px;background:#f8fafc;border:1px solid #e2e8f0;color:#64748b;display:flex;align-items:center;gap:4px;" title="朗读翻译结果" aria-label="朗读翻译结果">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              </svg>
+              <span id="speakOutputLabel">朗读</span>
+            </button>
+            <button id="copyBtn" class="btn" style="width:auto;padding:6px 10px;font-size:11px;background:#f8fafc;border:1px solid #e2e8f0;color:#64748b;display:flex;align-items:center;gap:4px;" title="复制翻译结果" aria-label="复制翻译结果">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              复制
+            </button>
+          </div>
+        </div>
+        <div id="output" class="out"></div>
+      </div>
+
+      <!-- 功能开关区域 -->
+      <div class="switches-section" style="margin-top:16px;padding:14px;border:1px solid var(--border);border-radius:10px;">
+        <div class="small section-title" style="margin-bottom:12px;">功能设置</div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <!-- 自动翻译网页开关 -->
+          <div class="switch-item" style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-direction:column;">
+              <label class="small" style="color:var(--text);cursor:pointer;font-weight:500;" for="autoToggle">
+                自动翻译网页
+              </label>
+              <span id="autoToggleStatus" class="small" style="color:var(--muted);font-size:10px;margin-top:2px;">已关闭</span>
+            </div>
+            <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:24px;">
+              <input id="autoToggle" type="checkbox" style="opacity:0;width:0;height:0;">
+              <span class="toggle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;border-radius:24px;transition:0.3s;"></span>
+            </label>
+          </div>
+
+          <!-- 划词翻译与英语发音开关 -->
+          <div class="switch-item" style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-direction:column;">
+              <label class="small" style="color:var(--text);cursor:pointer;font-weight:500;" for="selectionToggle">
+                划词翻译与英语发音
+              </label>
+              <span class="small" style="color:var(--muted);font-size:10px;margin-top:2px;">选中英文单词或短语后，可选择美式或英式发音</span>
+              <span id="selectionToggleStatus" class="small" style="color:var(--muted);font-size:10px;margin-top:2px;">已关闭</span>
+            </div>
+            <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:24px;">
+              <input id="selectionToggle" type="checkbox" style="opacity:0;width:0;height:0;">
+              <span class="toggle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;border-radius:24px;transition:0.3s;"></span>
+            </label>
+          </div>
+
+          <!-- 漂浮翻译按钮开关 -->
+          <div class="switch-item" style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-direction:column;">
+              <label class="small" style="color:var(--text);cursor:pointer;font-weight:500;" for="floatingToggle">
+                漂浮翻译按钮
+              </label>
+              <span id="floatingToggleStatus" class="small" style="color:var(--muted);font-size:10px;margin-top:2px;">已关闭</span>
+            </div>
+            <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:24px;">
+              <input id="floatingToggle" type="checkbox" style="opacity:0;width:0;height:0;">
+              <span class="toggle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;border-radius:24px;transition:0.3s;"></span>
+            </label>
+          </div>
+        </div>
+
+
+      </div>
+
+      <!-- 白名单管理区域 -->
+      <div style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(135deg, #f5f5f7 0%, #ffffff 100%);">
+        <div style="display:flex;align-items:center;margin-bottom:10px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#007aff;margin-right:6px;">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            <polyline points="3.27,6.96 12,12.01 20.73,6.96"></polyline>
+            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+          </svg>
+          <span class="small" style="color:#1d1d1f;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;">白名单管理</span>
+        </div>
+        
+        <div style="margin-bottom:10px;">
+          <label class="small" style="color:var(--muted);margin-bottom:4px;display:block;">添加网址或路径</label>
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+          <input type="text" id="whitelistInput" placeholder="例如：google.com 或 *.google.com" style="flex:1;min-width:240px;border:1px solid #d1d1d6;border-radius:6px;padding:6px 8px;font-size:11px;color:#1d1d1f;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;" />
+            <button id="addWhitelistBtn" class="btn whitelist-add-btn" style="padding:6px 8px;font-size:11px;background:#007aff;color:#ffffff;border:none;border-radius:6px;font-weight:500;transition:all 0.2s ease;white-space:nowrap;min-width:40px;">
+              添加
+            </button>
+          </div>
+          <button id="addCurrentPageBtn" class="btn current-page-btn" style="width:100%;padding:6px 8px;font-size:11px;background:#ffffff;border:1px solid #007aff;color:#007aff;border-radius:6px;font-weight:500;transition:all 0.2s ease;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21,15 16,10 5,21"></polyline>
+            </svg>
+            添加当前网页到白名单
+          </button>
+          <div class="small" style="color:var(--muted);margin-top:4px;font-size:10px;">提示：输入 google.com 只匹配精确域名，输入 *.google.com 匹配所有子域名，输入 google.com/admin 只匹配特定路径</div>
+        </div>
+        
+        <div>
+          <label class="small" style="color:var(--muted);margin-bottom:6px;display:block;">当前白名单（<span id="whitelistCount">0</span>条）</label>
+          <div id="whitelistContainer" style="max-height:140px;overflow-y:auto;border:1px solid #e5e5e7;border-radius:8px;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+            <div id="emptyWhitelist" class="small" style="padding:16px;text-align:center;color:var(--muted);font-style:italic;">暂无白名单网址</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 反馈区域 -->
+      <div style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(135deg, #fefefe 0%, #f8fafc 100%);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div style="display:flex;flex-direction:column;">
+            <span class="small" style="color:var(--text);font-weight:500;">遇到问题？</span>
+            <span class="small" style="color:var(--muted);font-size:10px;margin-top:2px;">选择反馈方式</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="feedbackBtn" class="btn" style="flex:1;padding:6px 10px;font-size:11px;background:linear-gradient(135deg, #4a90e2, #346fc7);color:#fff;border:none;display:flex;align-items:center;justify-content:center;gap:4px;" title="GitHub Issues反馈">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+            </svg>
+            GitHub
+          </button>
+          <button id="emailFeedbackBtn" class="btn" style="flex:1;padding:6px 10px;font-size:11px;background:linear-gradient(135deg, #10b981, #059669);color:#fff;border:none;display:flex;align-items:center;justify-content:center;gap:4px;" title="邮箱反馈">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            邮箱
+          </button>
+        </div>
+      </div>
+
+      <!-- 官网链接区域 -->
+      <div style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(135deg, #f5f5f7 0%, #ffffff 100%);">
+        <div style="display:flex;align-items:center;margin-bottom:8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#007aff;margin-right:6px;">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.53 1.53"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.53-1.53"></path>
+          </svg>
+          <span class="small" style="color:#1d1d1f;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;">官方网站</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a href="https://translation.run/" target="_blank" rel="noopener noreferrer" class="btn official-link" style="flex:1;padding:8px 12px;font-size:12px;background:#ffffff;border:1px solid #d1d1d6;color:#007aff;text-decoration:none;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:4px;transition:all 0.2s ease;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;font-weight:500;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            Translation.run
+          </a>
+          <a href="https://mytranslator.run/" target="_blank" rel="noopener noreferrer" class="btn official-link" style="flex:1;padding:8px 12px;font-size:12px;background:#ffffff;border:1px solid #d1d1d6;color:#007aff;text-decoration:none;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:4px;transition:all 0.2s ease;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;font-weight:500;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            MyTranslator.run
+          </a>
+        </div>
+      </div>
+      <script src="popup.js" type="module"></script>
+    </div>
+  </body>
+</html>
+
