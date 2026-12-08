@@ -25,9 +25,11 @@ const readingAssessmentDetails = document.getElementById("readingAssessmentDetai
 const autoToggle = document.getElementById("autoToggle");
 const selectionToggle = document.getElementById("selectionToggle");
 const floatingToggle = document.getElementById("floatingToggle");
+const passwordRevealToggle = document.getElementById("passwordRevealToggle");
 const autoToggleStatus = document.getElementById("autoToggleStatus");
 const selectionToggleStatus = document.getElementById("selectionToggleStatus");
 const floatingToggleStatus = document.getElementById("floatingToggleStatus");
+const passwordRevealToggleStatus = document.getElementById("passwordRevealToggleStatus");
 
 const manualPageBtn = document.getElementById("manualPageBtn");
 const restorePageBtn = document.getElementById("restorePageBtn");
@@ -1103,10 +1105,11 @@ swapBtn?.addEventListener("click", () => {
 // 初始化：加载设置并同步 UI
 (async () => {
   try {
-    const s = await chrome.storage.sync.get(['autoTranslateEnabled', 'selectionTranslateEnabled', 'floatingButtonEnabled', 'autoTranslateTargetLang']);
+    const s = await chrome.storage.sync.get(['autoTranslateEnabled', 'selectionTranslateEnabled', 'floatingButtonEnabled', 'passwordRevealEnabled', 'autoTranslateTargetLang']);
     const autoEnabled = !!s.autoTranslateEnabled;
     const selectionEnabled = !!s.selectionTranslateEnabled;
     const floatingEnabled = !!s.floatingButtonEnabled;
+    const passwordRevealEnabled = !!s.passwordRevealEnabled;
 
     if (autoToggle) {
       autoToggle.checked = autoEnabled;
@@ -1119,6 +1122,10 @@ swapBtn?.addEventListener("click", () => {
     if (floatingToggle) {
       floatingToggle.checked = floatingEnabled;
       updateToggleStatus(floatingToggle, floatingToggleStatus, floatingEnabled);
+    }
+    if (passwordRevealToggle) {
+      passwordRevealToggle.checked = passwordRevealEnabled;
+      updateToggleStatus(passwordRevealToggle, passwordRevealToggleStatus, passwordRevealEnabled);
     }
     if (s.autoTranslateTargetLang) targetSelect.value = s.autoTranslateTargetLang;
     
@@ -1216,6 +1223,40 @@ floatingToggle?.addEventListener('change', async (e) => {
   } catch (e) {
     // 忽略错误（可能是页面不支持或其他原因）
     console.warn('Failed to notify content script about floating button toggle:', e);
+  }
+});
+
+// 密码显示按钮开关：持久化设置并让当前网页立即显示或移除辅助按钮。
+passwordRevealToggle?.addEventListener('change', async (event) => {
+  const enabled = !!event.target.checked;
+
+  try {
+    await chrome.storage.sync.set({ passwordRevealEnabled: enabled });
+    updateToggleStatus(passwordRevealToggle, passwordRevealToggleStatus, enabled);
+    setStatus(enabled ? '已开启：密码显示按钮' : '已关闭：密码显示按钮', enabled ? 'ok' : '');
+
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab?.id) {
+        await chrome.tabs.sendMessage(tab.id, {
+          type: 'TOGGLE_PASSWORD_REVEAL',
+          enabled
+        });
+      }
+    } catch (error) {
+      // Chrome 内部页面等场景不能注入脚本；设置仍会在下一个普通网页生效。
+      console.info('[英语阅读助手] 当前页面无法同步密码显示按钮状态', {
+        errorName: error?.name || 'unknown'
+      });
+    }
+  } catch (error) {
+    // 存储失败时还原界面，避免 UI 状态与下次打开时的实际设置不一致。
+    passwordRevealToggle.checked = !enabled;
+    updateToggleStatus(passwordRevealToggle, passwordRevealToggleStatus, !enabled);
+    setStatus('密码显示按钮设置保存失败，请重试。', 'err');
+    console.warn('[英语阅读助手] 密码显示按钮设置保存失败', {
+      errorName: error?.name || 'unknown'
+    });
   }
 });
 

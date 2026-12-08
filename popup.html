@@ -463,6 +463,21 @@
               <span class="toggle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;border-radius:24px;transition:0.3s;"></span>
             </label>
           </div>
+
+          <!-- 密码显示按钮开关 -->
+          <div class="switch-item" style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-direction:column;">
+              <label class="small" style="color:var(--text);cursor:pointer;font-weight:500;" for="passwordRevealToggle">
+                密码显示按钮
+              </label>
+              <span class="small" style="color:var(--muted);font-size:10px;margin-top:2px;">聚焦网页密码框后显示“显示/隐藏”按钮；不会读取、保存或上传密码</span>
+              <span id="passwordRevealToggleStatus" class="small" style="color:var(--muted);font-size:10px;margin-top:2px;">已关闭</span>
+            </div>
+            <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:24px;">
+              <input id="passwordRevealToggle" type="checkbox" style="opacity:0;width:0;height:0;">
+              <span class="toggle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;border-radius:24px;transition:0.3s;"></span>
+            </label>
+          </div>
         </div>
 
 

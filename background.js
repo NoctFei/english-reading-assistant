@@ -4,6 +4,7 @@ const KEY = {
   auto: 'autoTranslateEnabled',
   target: 'autoTranslateTargetLang',
   whitelist: 'whitelistPatterns',
+  passwordReveal: 'passwordRevealEnabled',
 };
 
 // 检查URL是否在白名单中
@@ -61,6 +62,10 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
   if (typeof s[KEY.whitelist] === 'undefined') {
     await chrome.storage.sync.set({ [KEY.whitelist]: [] });
+  }
+  if (typeof s[KEY.passwordReveal] === 'undefined') {
+    // 密码显示功能须由用户主动开启，安装或升级后保持默认关闭。
+    await chrome.storage.sync.set({ [KEY.passwordReveal]: false });
   }
 });
 

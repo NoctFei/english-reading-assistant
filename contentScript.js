@@ -34,6 +34,12 @@
   let isDragging = false;
   let dragOffset = { x: 0, y: 0 };
 
+  // 密码显示功能默认关闭；仅在用户聚焦密码框时创建临时显示/隐藏按钮。
+  let passwordRevealEnabled = false;
+  let passwordRevealButton = null;
+  let activePasswordInput = null;
+  let passwordRevealHideTimer = null;
+
   // Simple inline overlay for status/progress
   let overlayEl = null;
   function showOverlay(msg) {
@@ -1434,6 +1440,236 @@
     }
   }
 
+  const PASSWORD_FIELD_MARKER = 'englishReadingAssistantPasswordField';
+
+  /**
+   * 判断输入框是否为当前可显示或隐藏的密码框；仅识别原生密码框和本扩展已临时显示的输入框。
+   *
+   * @param {unknown} input 待判断的页面元素。
+   * @returns {boolean} 是否可以安全切换显示状态。
+   */
+  function isPasswordRevealInput(input) {
+    return input instanceof HTMLInputElement && (
+      input.type === 'password' || input.dataset[PASSWORD_FIELD_MARKER] === 'true'
+    );
+  }
+
+  /**
+   * 切换一个密码框的显示状态；只改动 type 属性，绝不读取、保存或传递密码内容。
+   *
+   * @param {HTMLInputElement} input 用户主动聚焦的密码输入框。
+   * @param {boolean} shouldReveal 是否以明文显示。
+   * @returns {boolean} 是否已成功切换。
+   */
+  function setPasswordInputVisibility(input, shouldReveal) {
+    if (!isPasswordRevealInput(input)) return false;
+
+    try {
+      input.dataset[PASSWORD_FIELD_MARKER] = 'true';
+      input.type = shouldReveal ? 'text' : 'password';
+      return true;
+    } catch {
+      // 个别网站可能拦截 type 切换；保持原状即可，不能因辅助功能影响登录表单。
+      return false;
+    }
+  }
+
+  /**
+   * 更新密码显示按钮的可访问性文本和状态，明确下一次点击会执行的操作。
+   *
+   * @param {HTMLButtonElement} button 密码显示按钮。
+   * @param {boolean} isRevealed 当前密码是否已明文显示。
+   */
+  function updatePasswordRevealButton(button, isRevealed) {
+    const label = isRevealed ? '隐藏' : '显示';
+    button.textContent = label;
+    button.title = label + '密码';
+    button.setAttribute('aria-label', label + '密码');
+    button.setAttribute('aria-pressed', isRevealed ? 'true' : 'false');
+  }
+
+  /**
+   * 创建页面级的临时密码显示按钮；按钮会跟随当前聚焦的密码框，不会插入或改写表单结构。
+   *
+   * @returns {HTMLButtonElement} 已绑定切换事件的按钮。
+   */
+  function createPasswordRevealButton() {
+    if (passwordRevealButton?.isConnected) return passwordRevealButton;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'english-reading-assistant-password-reveal';
+    button.tabIndex = -1;
+    button.style.cssText = [
+      'position:fixed',
+      'display:none',
+      'z-index:2147483647',
+      'box-sizing:border-box',
+      'min-width:42px',
+      'padding:0 7px',
+      'border:1px solid #94a3b8',
+      'border-radius:6px',
+      'background:#ffffff',
+      'color:#334155',
+      'font:12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
+      'cursor:pointer',
+      'box-shadow:0 1px 4px rgba(15,23,42,.22)'
+    ].join(';');
+
+    // 防止点击按钮时焦点离开密码框，避免表单校验或重绘导致按钮提前消失。
+    button.addEventListener('pointerdown', (event) => event.preventDefault());
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (!activePasswordInput?.isConnected) {
+        hidePasswordRevealButton();
+        return;
+      }
+
+      const shouldReveal = activePasswordInput.type === 'password';
+      if (setPasswordInputVisibility(activePasswordInput, shouldReveal)) {
+        updatePasswordRevealButton(button, shouldReveal);
+        positionPasswordRevealButton();
+      }
+    });
+
+    document.documentElement.appendChild(button);
+    passwordRevealButton = button;
+    return button;
+  }
+
+  /**
+   * 将密码显示按钮定位到当前密码框右侧内部；使用 fixed 定位以避免改动网站的表单布局。
+   */
+  function positionPasswordRevealButton() {
+    if (!passwordRevealButton || !activePasswordInput?.isConnected) return;
+
+    const rect = activePasswordInput.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      passwordRevealButton.style.display = 'none';
+      return;
+    }
+
+    const buttonWidth = 42;
+    const buttonHeight = Math.max(22, Math.min(28, rect.height - 4));
+    const left = Math.max(4, Math.min(rect.right - buttonWidth - 4, window.innerWidth - buttonWidth - 4));
+    const top = Math.max(4, Math.min(rect.top + (rect.height - buttonHeight) / 2, window.innerHeight - buttonHeight - 4));
+
+    passwordRevealButton.style.left = left + 'px';
+    passwordRevealButton.style.top = top + 'px';
+    passwordRevealButton.style.height = buttonHeight + 'px';
+    passwordRevealButton.style.display = 'block';
+  }
+
+  /**
+   * 展示当前聚焦密码框的显示按钮；按钮不会持久化到页面结构中。
+   *
+   * @param {HTMLInputElement} input 当前聚焦的密码框。
+   */
+  function showPasswordRevealButton(input) {
+    if (!passwordRevealEnabled || !isPasswordRevealInput(input)) return;
+
+    activePasswordInput = input;
+    const button = createPasswordRevealButton();
+    updatePasswordRevealButton(button, input.type !== 'password');
+    positionPasswordRevealButton();
+  }
+
+  /**
+   * 隐藏密码显示按钮并清除当前输入框引用，避免已离开表单后继续覆盖页面内容。
+   */
+  function hidePasswordRevealButton() {
+    if (passwordRevealHideTimer) {
+      clearTimeout(passwordRevealHideTimer);
+      passwordRevealHideTimer = null;
+    }
+    if (passwordRevealButton) passwordRevealButton.style.display = 'none';
+    activePasswordInput = null;
+  }
+
+  /**
+   * 延迟隐藏密码显示按钮，给用户点击按钮的指针事件保留短暂的稳定窗口。
+   */
+  function schedulePasswordRevealButtonHide() {
+    if (passwordRevealHideTimer) clearTimeout(passwordRevealHideTimer);
+    passwordRevealHideTimer = setTimeout(() => {
+      if (document.activeElement !== activePasswordInput) {
+        hidePasswordRevealButton();
+      }
+    }, 120);
+  }
+
+  /**
+   * 响应页面焦点变化，仅在用户主动进入密码框时显示辅助按钮。
+   *
+   * @param {FocusEvent} event 页面焦点事件。
+   */
+  function handlePasswordFocusIn(event) {
+    if (isPasswordRevealInput(event.target)) {
+      showPasswordRevealButton(event.target);
+    }
+  }
+
+  /**
+   * 响应密码框失焦，避免按钮长期遮挡网页控件。
+   *
+   * @param {FocusEvent} event 页面焦点事件。
+   */
+  function handlePasswordFocusOut(event) {
+    if (event.target === activePasswordInput) {
+      schedulePasswordRevealButtonHide();
+    }
+  }
+
+  /**
+   * 处理滚动或窗口尺寸变化，使密码显示按钮继续贴合当前输入框。
+   */
+  function handlePasswordRevealViewportChange() {
+    if (passwordRevealEnabled && activePasswordInput?.isConnected) {
+      positionPasswordRevealButton();
+    }
+  }
+
+  /**
+   * 启用或关闭密码显示按钮；关闭时会立即重新隐藏所有由本扩展显示过的密码。
+   *
+   * @param {boolean} enabled 用户保存的功能开关状态。
+   */
+  function setPasswordRevealEnabled(enabled) {
+    passwordRevealEnabled = Boolean(enabled);
+
+    if (!passwordRevealEnabled) {
+      document.querySelectorAll('input[data-english-reading-assistant-password-field="true"]').forEach((input) => {
+        setPasswordInputVisibility(input, false);
+        delete input.dataset[PASSWORD_FIELD_MARKER];
+      });
+      hidePasswordRevealButton();
+    }
+
+    console.info('[英语阅读助手] 密码显示按钮状态已更新', { enabled: passwordRevealEnabled });
+  }
+
+  /**
+   * 初始化密码显示辅助功能：读取开关并监听焦点、滚动和窗口尺寸变化。
+   */
+  async function initPasswordReveal() {
+    document.addEventListener('focusin', handlePasswordFocusIn);
+    document.addEventListener('focusout', handlePasswordFocusOut);
+    document.addEventListener('scroll', handlePasswordRevealViewportChange, true);
+    window.addEventListener('resize', handlePasswordRevealViewportChange);
+
+    try {
+      const result = await chrome.storage.sync.get(['passwordRevealEnabled']);
+      setPasswordRevealEnabled(result.passwordRevealEnabled);
+    } catch (error) {
+      passwordRevealEnabled = false;
+      console.info('[英语阅读助手] 密码显示按钮设置读取失败，已保持关闭', {
+        errorName: error?.name || 'unknown'
+      });
+    }
+  }
+
   // Messaging
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     (async () => {
@@ -1494,6 +1730,11 @@
           sendResponse({ ok: true, selectionTranslateEnabled: selectionEnabled });
           return;
         }
+        if (msg && msg.type === 'TOGGLE_PASSWORD_REVEAL') {
+          setPasswordRevealEnabled(msg.enabled);
+          sendResponse({ ok: true, passwordRevealEnabled });
+          return;
+        }
         if (msg && msg.type === 'TOGGLE_FLOATING_BUTTON') {
           const toggleEnabled = !!msg.enabled;
           floatingButtonEnabled = toggleEnabled;
@@ -1532,6 +1773,7 @@
       setTimeout(() => {
         initSelectionTranslation();
         initFloatingButton();
+        initPasswordReveal();
       }, 100); // Small delay to ensure everything is ready
     });
   } else {
@@ -1539,6 +1781,7 @@
     setTimeout(() => {
       initSelectionTranslation();
       initFloatingButton();
+      initPasswordReveal();
     }, 100); // Small delay to ensure everything is ready
   }
   
@@ -1558,6 +1801,7 @@
   window.addEventListener('beforeunload', () => {
     cleanupSelectionTranslation();
     hideFloatingButton();
+    hidePasswordRevealButton();
     try { translator?.destroy?.(); } catch {}
     try { selectionTranslator?.destroy?.(); } catch {}
   });
