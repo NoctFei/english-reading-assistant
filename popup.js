@@ -119,7 +119,7 @@ function getSpeechLanguage(languageCode, text) {
  */
 function getSpeechRate() {
   const rate = Number(speechRateSelect?.value);
-  return [0.75, 1, 1.25].includes(rate) ? rate : 1;
+  return [0.5, 0.75, 1, 1.25].includes(rate) ? rate : 1;
 }
 
 /**
